@@ -38,7 +38,7 @@ def _popen(cmd_arg):
     cmd.stdout.close()
     devnull.close()
     if err:
-        raise RuntimeError("Failed to close %s stream" % cmd_arg)
+        raise RuntimeError(f"{cmd_arg} returned {err}.")
     return retval.decode('utf-8')
 
 # Register an extra command to get the checkout dir for a module.
