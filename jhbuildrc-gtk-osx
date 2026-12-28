@@ -124,7 +124,8 @@ jhbuild.commands.register_command(_getenv)
 # first Apple Silicon release, was renumbered 11 and had serial
 # 20. Apple switched to using the last two digits of the year with
 # serial 25, but even though it was serial 25 and released in
-# September 2025 they named it macOS 26.
+# September 2025 they named it macOS 26. Apple decided that was
+# confusing and macOS 27 uses serial 27.
 def osx_ver():
     from decimal import Decimal
     global _default_arch, _osx_version, _target
@@ -132,16 +133,18 @@ def osx_ver():
     mstring = _popen("machine")
     exp = re.compile(r'(\d+\.\d+)\.\d+')
     vernum = exp.match(vstring)
-    _osx_version = Decimal(vernum.group(1)) - 4
-    if _osx_version < 14.0:
-        print("Error: Mac OS X 10.14 or newer is required, exiting.")
+    _osx_version = Decimal(vernum.group(1))
+
+    if _osx_version < 20.0:
+        print("Error: macOS version 11 or newer is required, exiting.")
         raise SystemExit
-    if _osx_version < 16:
-        _target = f'10.{int(_osx_version)}'
-    elif _osx_version < 21:
-        _target = f'{_osx_version - 5}'
+
+    if _osx_version >= 27:
+        _target = f'{_osx_version}'
+    elif _osx_version == 25:
+        _target = f'{_osx_version + 1}'
     else:
-        _target = f'{_osx_version + 5}'
+        _target = f'{_osx_version - 9}'
 
     _default_arch = _popen("uname -m")
 
