@@ -1,0 +1,124 @@
+From d75c8720a21d9b4b44613aaa475510cb342e6ce9 Mon Sep 17 00:00:00 2001
+From: Dan Raymond <raymod2@gmail.com>
+Date: Sat, 13 Jun 2026 22:58:49 -0600
+Subject: [PATCH 1/3] HiDPI mode is blurry on macOS Tahoe
+
+Text and graphics drawn inside client side windows are blurry on
+macOS Tahoe when using HiDPI mode.  This does not impact server side
+decorations.  It does not impact macOS Sequoia and prior OS releases.
+This was caused by incorrect scaling due to a bug in the OS version
+parsing algorithm.  This commit fixs the version parsing bug.
+
+Fixes #8233
+Fixes #8234
+
+Part-of: <https://gitlab.gnome.org/GNOME/gtk/-/merge_requests/10038>
+---
+ gdk/quartz/gdkglobals-quartz.c | 11 +++++++++--
+ gdk/quartz/gdkquartz.h         |  5 ++++-
+ 2 files changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/gdk/quartz/gdkglobals-quartz.c b/gdk/quartz/gdkglobals-quartz.c
+index 30649efe8a7..5ca896dff64 100644
+--- a/gdk/quartz/gdkglobals-quartz.c
++++ b/gdk/quartz/gdkglobals-quartz.c
+@@ -33,16 +33,23 @@ gdk_quartz_osx_version (void)
+ 
+   if (vkey == GDK_OSX_UNSUPPORTED)
+     {
++      gint32 major, minor;
+ #if MAC_OS_X_VERSION_MIN_REQUIRED < 101000
+-      OSErr err = Gestalt (gestaltSystemVersionMinor, (SInt32*)&vkey);
++      OSErr err;
+ 
++      err = Gestalt (gestaltSystemVersionMajor, (SInt32*)&major);
++      g_return_val_if_fail (err == noErr, GDK_OSX_UNSUPPORTED);
++
++      err = Gestalt (gestaltSystemVersionMinor, (SInt32*)&minor);
+       g_return_val_if_fail (err == noErr, GDK_OSX_UNSUPPORTED);
+ #else
+       NSOperatingSystemVersion version;
+ 
+       version = [[NSProcessInfo processInfo] operatingSystemVersion];
+-      vkey = version.majorVersion == 10 ? version.minorVersion : version.majorVersion + 5;
++      major = version.majorVersion;
++      minor = version.minorVersion;
+ #endif
++      vkey = major == 10 ? minor : major + 5;
+     }
+ 
+   if (vkey < GDK_OSX_MIN)
+diff --git a/gdk/quartz/gdkquartz.h b/gdk/quartz/gdkquartz.h
+index 60139c5de32..a0f931f6239 100644
+--- a/gdk/quartz/gdkquartz.h
++++ b/gdk/quartz/gdkquartz.h
+@@ -44,7 +44,10 @@ typedef enum
+   GDK_OSX_BIGSUR = 16,
+   GDK_OSX_MONTEREY = 17,
+   GDK_OSX_VENTURA = 18,
+-  GDK_OSX_CURRENT = 18,
++  GDK_OSX_SONOMA = 19,
++  GDK_OSX_SEQUOIA = 20,
++  GDK_OSX_TAHOE = 31,
++  GDK_OSX_CURRENT = 31,
+   GDK_OSX_NEW = 99
+ } GdkOSXVersion;
+ 
+-- 
+GitLab
+
+
+From 87d0980c2f020c9371d77f1ac063c0e126936f86 Mon Sep 17 00:00:00 2001
+From: Dan Raymond <raymod2@gmail.com>
+Date: Mon, 15 Jun 2026 11:37:47 -0600
+Subject: [PATCH 2/3] Add Golden Gate to macOS version enumeration
+
+Part-of: <https://gitlab.gnome.org/GNOME/gtk/-/merge_requests/10038>
+---
+ gdk/quartz/gdkquartz.h | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/gdk/quartz/gdkquartz.h b/gdk/quartz/gdkquartz.h
+index a0f931f6239..fa66ecfc137 100644
+--- a/gdk/quartz/gdkquartz.h
++++ b/gdk/quartz/gdkquartz.h
+@@ -48,6 +48,7 @@ typedef enum
+   GDK_OSX_SEQUOIA = 20,
+   GDK_OSX_TAHOE = 31,
+   GDK_OSX_CURRENT = 31,
++  GDK_OSX_GOLDENGATE = 32,
+   GDK_OSX_NEW = 99
+ } GdkOSXVersion;
+ 
+-- 
+GitLab
+
+
+From d474f5748213bd3e82be1e304f97c2e770cecc42 Mon Sep 17 00:00:00 2001
+From: Dan Raymond <raymod2@gmail.com>
+Date: Wed, 17 Jun 2026 12:43:38 -0600
+Subject: [PATCH 3/3] Comment on availability of NSOperatingSystemVersion
+
+Part-of: <https://gitlab.gnome.org/GNOME/gtk/-/merge_requests/10038>
+---
+ gdk/quartz/gdkglobals-quartz.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/gdk/quartz/gdkglobals-quartz.c b/gdk/quartz/gdkglobals-quartz.c
+index 5ca896dff64..7a9e2c9e902 100644
+--- a/gdk/quartz/gdkglobals-quartz.c
++++ b/gdk/quartz/gdkglobals-quartz.c
+@@ -34,6 +34,10 @@ gdk_quartz_osx_version (void)
+   if (vkey == GDK_OSX_UNSUPPORTED)
+     {
+       gint32 major, minor;
++      /* At developer.apple.com it says NSOperatingSystemVersion is available
++       * on macOS 10.0+ but in fact it was not introduced until 10.10 Yosemite.
++       * Testing confirms it is not available on 10.7.5.
++       */
+ #if MAC_OS_X_VERSION_MIN_REQUIRED < 101000
+       OSErr err;
+ 
+-- 
+GitLab
+

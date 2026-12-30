@@ -1,0 +1,82 @@
+From 4aa8dd59a6cbf817074119fc85efa37222e35226 Mon Sep 17 00:00:00 2001
+From: Sergei Kasianov <imkasians@proton.me>
+Date: Mon, 14 Dec 2026 23:49:20 +0500
+Subject: [PATCH] quartz: Give titled RGBA windows a window background color
+
+Windows with the RGBA visual get a non-opaque NSWindow with a clear
+background color, so that GTK can draw translucent pixels. On recent
+macOS (seen on 27.2) the system titlebar of a titled window no longer
+paints its own background but shows the window's background color, so
+for these windows the titlebar is see-through.
+
+GtkDialog and GtkAssistant end up with the RGBA visual even when they
+use the system titlebar, because their templates set a header bar
+titlebar, which enables CSD.
+
+Keep RGBA windows non-opaque, but when the window has a titlebar, use
+windowBackgroundColor instead of clearColor. This is done at window
+creation and again when the style mask changes in
+gdk_quartz_window_set_decorations(). Borderless RGBA windows are
+unchanged.
+
+Fixes #8544
+---
+ gdk/quartz/gdkwindow-quartz.c | 28 +++++++++++++++++++++++-----
+ 1 file changed, 23 insertions(+), 5 deletions(-)
+
+diff --git a/gdk/quartz/gdkwindow-quartz.c b/gdk/quartz/gdkwindow-quartz.c
+index 9fe7f4a203e..7105381eeba 100644
+--- a/gdk/quartz/gdkwindow-quartz.c
++++ b/gdk/quartz/gdkwindow-quartz.c
+@@ -866,6 +866,26 @@ on_frame_clock_after_paint (GdkFrameClock *frame_clock,
+   _gdk_frame_clock_freeze (frame_clock);
+ }
+ 
++/* On recent macOS (seen on 27.2) the titlebar shows the window's
++ * background color, so RGBA windows with a titlebar need a non-clear one.
++ */
++static void
++update_rgba_background (GdkWindow *window,
++                        NSWindow  *nswindow)
++{
++  NSColor *color = [NSColor clearColor];
++
++  if (gdk_window_get_visual (window) != gdk_screen_get_rgba_visual (_gdk_screen))
++    return;
++
++  if (gdk_quartz_osx_version () >= GDK_OSX_TAHOE &&
++      ([nswindow styleMask] & GDK_QUARTZ_TITLED_WINDOW))
++    color = [NSColor windowBackgroundColor];
++
++  [nswindow setOpaque:NO];
++  [nswindow setBackgroundColor:color];
++}
++
+ void
+ _gdk_quartz_display_create_window_impl (GdkDisplay    *display,
+                                         GdkWindow     *window,
+@@ -977,11 +997,7 @@ _gdk_quartz_display_create_window_impl (GdkDisplay    *display,
+ 
+ 	gdk_window_set_title (window, title);
+   
+-	if (gdk_window_get_visual (window) == gdk_screen_get_rgba_visual (_gdk_screen))
+-	  {
+-	    [impl->toplevel setOpaque:NO];
+-	    [impl->toplevel setBackgroundColor:[NSColor clearColor]];
+-	  }
++	update_rgba_background (window, impl->toplevel);
+ 
+         content_rect.origin.x = 0;
+         content_rect.origin.y = 0;
+@@ -2656,6 +2672,8 @@ gdk_quartz_window_set_decorations (GdkWindow       *window,
+           [impl->toplevel setContentView:old_view];
+         }
+ 
++      update_rgba_background (window, impl->toplevel);
++
+       if (new_mask == GDK_QUARTZ_BORDERLESS_WINDOW)
+         {
+           [impl->toplevel setContentSize:rect.size];
+-- 
+GitLab
+
