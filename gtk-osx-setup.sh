@@ -179,7 +179,7 @@ if test -x "$RUSTUP"; then
 else
     envvardir CARGO_HOME "$DEVPREFIX"
     envvardir RUSTUP_HOME "$DEVPREFIX"
-    curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal --no-modify-path > /dev/null
+    curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal --no-modify-path --default-host $ARCH-apple-darwin > /dev/null
 fi
 # Install the Build C package, C integration required to build librsvg
 $DEVPREFIX/bin/cargo install cargo-c --features=vendored-openssl
