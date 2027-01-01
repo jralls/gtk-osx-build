@@ -154,10 +154,13 @@ if test ! -x "$NINJA" -a ! -x "$DEVPREFIX/bin/ninja"; then
 fi
 
 # Install Rust (required for librsvg, which gtk needs to render its icons.)
-# Cross compilation note: To enable x86_64 rust builds on an Apple Silicon mac, run
-# rustup toolchain install stable-x86_64-apple-darwin
-# and edit the default toolchain in $DEVPREFIX/settings.toml to match.
 RUSTUP=`which rustup`
+ARCH_TUPLE=
+if test "$ARCHx" = "x86_64x"; then
+    ARCH_TUPLE="$ARCH-apple-darwin"
+else
+    ARCH_TUPLE="aarch64-apple-darwin"
+fi
 if test -x "$RUSTUP"; then
     case `dirname "$RUSTUP"` in
         "$DEVPREFIX"*)
@@ -179,7 +182,7 @@ if test -x "$RUSTUP"; then
 else
     envvardir CARGO_HOME "$DEVPREFIX"
     envvardir RUSTUP_HOME "$DEVPREFIX"
-    curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal --no-modify-path --default-host $ARCH-apple-darwin > /dev/null
+    curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal --no-modify-path --default-host $ARCH_TUPLE > /dev/null
 fi
 # Install the Build C package, C integration required to build librsvg
 $DEVPREFIX/bin/cargo install cargo-c --features=vendored-openssl
