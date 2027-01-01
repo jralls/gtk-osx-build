@@ -70,6 +70,11 @@ fi
 ARCH=arm64
 if test "$(arch)x" = "i386x"; then
     ARCH=x86_64
+    export PYTHON_CONFIGURE_OPTS="--build=x86_64-apple-darwin --host=x86_64-apple-darwin"
+    export LDFLAGS="-arch x86_64"
+    export CFLAGS="-arch x86_64"
+    export CXXFLAGS="-arch x86_64"
+    export ARCHFLAGS="-arch x86_64"
 elif test "$(arch)x" != "arm64x"; then
     echo "Unknown architecture $(arch), aborting!"
     exit 1
